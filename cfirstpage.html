@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grocery Shop - Sign In</title>
+  <style>
+    body {
+            
+        background-image: url('cobackground.jpg'); /* Replace with your image path */
+        background-repeat: no-repeat; 
+        background-size: cover; 
+        background-attachment: fixed;
+    
+      font-family: Arial, sans-serif;
+     
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .container {
+      background: #fff;
+      padding: 30px 40px;
+      border-radius: 12px;
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+      width: 350px;
+      text-align: center;
+    }
+    .container h2 {
+      margin-bottom: 20px;
+      color:palevioletred;
+    }
+    .input-box {
+      margin: 15px 0;
+      text-align: left;
+    }
+    .input-box label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+      font-size: 14px;
+      color: #333;
+    }
+    .input-box input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #bbb;
+      border-radius: 8px;
+      outline: none;
+      font-size: 14px;
+    }
+    .input-box input:focus {
+      border-color: #2e7d32;
+    }
+    .btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px;
+      background:palevioletred;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: #256628;
+    }
+    .extra-links {
+      margin-top: 15px;
+      font-size: 14px;
+    }
+    .extra-links a {
+      color: #2e7d32;
+      text-decoration: none;
+    }
+    .extra-links a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Shop Sign In</h2>
+    <form action="homepage.html" method="post">
+          <div class="input-box">
+        <label for="email">User Name</label>
+        <input type="text" id="email"  placeholder="Enter your username" required>
+      </div>
+      <div class="input-box">
+        <label for="email">Email Id</label>
+        <input type="email" id="email" name="email" placeholder="Enter your id" required>
+      </div>
+     
+      <button type="submit" class="btn">Sign In</button>
+      
+    </form>
+  </div>
+</body>
+</html>

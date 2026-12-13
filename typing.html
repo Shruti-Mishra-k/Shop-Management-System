@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Typing Speed Test</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Courier New', monospace;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .box {
+      background: #16213e;
+      border-radius: 16px;
+      padding: 40px;
+      width: 620px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 26px;
+      color: #e94560;
+      margin-bottom: 30px;
+      letter-spacing: 2px;
+    }
+
+    /* Stats row */
+    .stats {
+      display: flex;
+      justify-content: space-around;
+      margin-bottom: 28px;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 32px;
+      font-weight: bold;
+      color: #0f3460;
+      background: #e94560;
+      border-radius: 10px;
+      padding: 8px 18px;
+      min-width: 70px;
+      display: inline-block;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #aaa;
+      margin-top: 6px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    /* Sentence to type */
+    .sentence {
+      background: #0f3460;
+      border-radius: 10px;
+      padding: 18px 20px;
+      font-size: 18px;
+      line-height: 1.7;
+      margin-bottom: 20px;
+      min-height: 70px;
+      letter-spacing: 0.5px;
+    }
+
+    .sentence span { color: #aaa; }
+    .sentence span.correct { color: #4ecca3; }
+    .sentence span.wrong { color: #e94560; background: rgba(233,69,96,0.2); border-radius: 3px; }
+    .sentence span.current { border-bottom: 2px solid #e94560; color: #fff; }
+
+    /* Input */
+    textarea {
+      width: 100%;
+      height: 90px;
+      background: #0f3460;
+      border: 2px solid #1a1a4e;
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'Courier New', monospace;
+      font-size: 16px;
+      padding: 12px 14px;
+      resize: none;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    textarea:focus { border-color: #e94560; }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: 'Courier New', monospace;
+      cursor: pointer;
+      font-weight: bold;
+      letter-spacing: 1px;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    button:hover { opacity: 0.85; transform: translateY(-2px); }
+    button:active { transform: translateY(0); }
+
+    #startBtn { background: #e94560; color: #fff; }
+    #resetBtn { background: #4ecca3; color: #1a1a2e; }
+
+    /* Result */
+    #result {
+      display: none;
+      text-align: center;
+      margin-top: 20px;
+      background: #0f3460;
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    #result h2 { color: #4ecca3; font-size: 22px; margin-bottom: 10px; }
+    #result p { color: #ccc; font-size: 15px; line-height: 1.8; }
+    #result span { color: #e94560; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<div class="box">
+  <h1>⌨️ Typing Speed Test</h1>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value" id="wpmDisplay">0</div>
+      <div class="stat-label">WPM</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="accDisplay">100%</div>
+      <div class="stat-label">Accuracy</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="timerDisplay">30</div>
+      <div class="stat-label">Seconds</div>
+    </div>
+  </div>
+
+  <!-- Sentence display -->
+  <div class="sentence" id="sentenceDisplay"></div>
+
+  <!-- Input area -->
+  <textarea id="typingInput" placeholder="Click Start, then type here..." disabled></textarea>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button id="startBtn" onclick="startTest()">▶ Start</button>
+    <button id="resetBtn" onclick="resetTest()">↺ Reset</button>
+  </div>
+
+  <!-- Result -->
+  <div id="result">
+    <h2>🎉 Time's Up!</h2>
+    <p>
+      Speed: <span id="finalWpm">0</span> WPM &nbsp;|&nbsp;
+      Accuracy: <span id="finalAcc">0</span>% &nbsp;|&nbsp;
+      Correct Words: <span id="finalWords">0</span>
+    </p>
+  </div>
+</div>
+
+<script>
+  // ── Sentences pool ─────────────────────────────────────────────────
+  const sentences = [
+    "The quick brown fox jumps over the lazy dog near the river bank.",
+    "JavaScript is a lightweight interpreted programming language with first class functions.",
+    "Practice makes perfect so keep typing every single day to improve your speed.",
+    "The sun sets slowly behind the mountains painting the sky in shades of orange.",
+    "Learning to code is one of the best skills you can develop in modern times.",
+    "She sells sea shells by the sea shore on a bright and sunny afternoon.",
+    "A good programmer writes code that humans can understand and machines can execute."
+  ];
+
+  // ── State ───────────────────────────────────────────────────────────
+  let timeLeft = 30;
+  let timer = null;
+  let started = false;
+  let currentSentence = "";
+  let correctChars = 0;
+  let totalTyped = 0;
+
+  // ── Init ────────────────────────────────────────────────────────────
+  function loadSentence() {
+    currentSentence = sentences[Math.floor(Math.random() * sentences.length)];
+    renderSentence(-1);
+  }
+
+  function renderSentence(cursorPos) {
+    const input = document.getElementById('typingInput').value;
+    let html = '';
+    for (let i = 0; i < currentSentence.length; i++) {
+      const ch = currentSentence[i];
+      if (i < input.length) {
+        if (input[i] === ch) html += `<span class="correct">${ch}</span>`;
+        else html += `<span class="wrong">${ch}</span>`;
+      } else if (i === input.length) {
+        html += `<span class="current">${ch}</span>`;
+      } else {
+        html += `<span>${ch}</span>`;
+      }
+    }
+    document.getElementById('sentenceDisplay').innerHTML = html;
+  }
+
+  // ── Start ───────────────────────────────────────────────────────────
+  function startTest() {
+    if (started) return;
+    started = true;
+    timeLeft = 30;
+    correctChars = 0;
+    totalTyped = 0;
+
+    document.getElementById('typingInput').value = '';
+    document.getElementById('typingInput').disabled = false;
+    document.getElementById('typingInput').focus();
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('startBtn').style.opacity = '0.5';
+
+    loadSentence();
+    updateStats();
+
+    timer = setInterval(() => {
+      timeLeft--;
+      document.getElementById('timerDisplay').textContent = timeLeft;
+      if (timeLeft <= 0) endTest();
+    }, 1000);
+  }
+
+  // ── Typing handler ──────────────────────────────────────────────────
+  document.getElementById('typingInput').addEventListener('input', function () {
+    if (!started) return;
+
+    const typed = this.value;
+    totalTyped = typed.length;
+    correctChars = 0;
+
+    for (let i = 0; i < typed.length; i++) {
+      if (typed[i] === currentSentence[i]) correctChars++;
+    }
+
+    renderSentence(typed.length);
+    updateStats();
+
+    // Move to next sentence when done
+    if (typed.length >= currentSentence.length) {
+      this.value = '';
+      loadSentence();
+    }
+  });
+
+  // ── Update stats ────────────────────────────────────────────────────
+  function updateStats() {
+    const elapsed = 30 - timeLeft || 1;
+    const wpm = Math.round((correctChars / 5) / (elapsed / 60));
+    const acc = totalTyped > 0 ? Math.round((correctChars / totalTyped) * 100) : 100;
+
+    document.getElementById('wpmDisplay').textContent = wpm;
+    document.getElementById('accDisplay').textContent = acc + '%';
+  }
+
+  // ── End ─────────────────────────────────────────────────────────────
+  function endTest() {
+    clearInterval(timer);
+    started = false;
+    document.getElementById('typingInput').disabled = true;
+
+    const wpm = document.getElementById('wpmDisplay').textContent;
+    const acc = document.getElementById('accDisplay').textContent;
+    const words = Math.round(correctChars / 5);
+
+    document.getElementById('finalWpm').textContent = wpm;
+    document.getElementById('finalAcc').textContent = acc.replace('%', '');
+    document.getElementById('finalWords').textContent = words;
+    document.getElementById('result').style.display = 'block';
+  }
+
+  // ── Reset ───────────────────────────────────────────────────────────
+  function resetTest() {
+    clearInterval(timer);
+    started = false;
+    timeLeft = 30;
+
+    document.getElementById('typingInput').value = '';
+    document.getElementById('typingInput').disabled = true;
+    document.getElementById('wpmDisplay').textContent = '0';
+    document.getElementById('accDisplay').textContent = '100%';
+    document.getElementById('timerDisplay').textContent = '30';
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('startBtn').style.opacity = '1';
+
+    loadSentence();
+  }
+
+  // ── Load on start ───────────────────────────────────────────────────
+  loadSentence();
+</script>
+</body>
+</html>

@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neural Network Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #04050a;
+    --surface: #0d0f1a;
+    --border: #1e2240;
+    --accent1: #00f5c4;
+    --accent2: #7b5cfa;
+    --accent3: #ff4d6d;
+    --text: #e8eaf6;
+    --muted: #5a5f80;
+    --node-input: #00f5c4;
+    --node-hidden: #7b5cfa;
+    --node-output: #ff4d6d;
+    --glow1: rgba(0,245,196,0.35);
+    --glow2: rgba(123,92,250,0.35);
+    --glow3: rgba(255,77,109,0.35);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(123,92,250,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,92,250,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+    animation: gridPan 20s linear infinite;
+  }
+
+  @keyframes gridPan {
+    0% { background-position: 0 0; }
+    100% { background-position: 40px 40px; }
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 30px 20px 60px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(123,92,250,0.15);
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    border-radius: 2px;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    background: linear-gradient(135deg, var(--accent1) 0%, var(--accent2) 50%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Main layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 780px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 8px var(--accent2);
+  }
+
+  /* Canvas */
+  #networkCanvas {
+    width: 100%;
+    border-radius: 8px;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* Input controls */
+  .input-section { margin-bottom: 18px; }
+
+  .input-label {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 8px;
+  }
+
+  .digit-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .digit-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    padding: 8px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .digit-btn:hover, .digit-btn.active {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(123,92,250,0.1);
+    box-shadow: 0 0 12px rgba(123,92,250,0.2);
+  }
+
+  /* Sliders */
+  .slider-row {
+    margin-bottom: 14px;
+  }
+
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .slider-name {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .slider-val {
+    font-size: 12px;
+    color: var(--accent1);
+    font-family: 'Space Mono', monospace;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent2);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--glow2);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 10px 6px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), #5a3fd4);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(123,92,250,0.35);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 28px rgba(123,92,250,0.5);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent1);
+    color: var(--accent1);
+    box-shadow: 0 0 12px rgba(0,245,196,0.15);
+  }
+
+  /* Output bars */
+  .output-bars { margin-top: 4px; }
+
+  .output-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+
+  .output-lbl {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    width: 14px;
+    text-align: center;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s cubic-bezier(.23,1,.32,1);
+    background: linear-gradient(90deg, var(--accent2), var(--accent3));
+  }
+
+  .bar-fill.top {
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    box-shadow: 0 0 6px var(--glow1);
+  }
+
+  .bar-pct {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    width: 32px;
+    text-align: right;
+  }
+
+  /* Epoch / stats */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .stat-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent1);
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Pulse animation on active propagation */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .propagating .card-title::before {
+    animation: pulse 0.6s infinite;
+    background: var(--accent1);
+    box-shadow: 0 0 12px var(--accent1);
+  }
+
+  .log-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    height: 70px;
+    overflow-y: auto;
+    line-height: 1.7;
+  }
+
+  .log-line { color: var(--accent1); }
+  .log-line.info { color: var(--accent2); }
+  .log-line.warn { color: var(--accent3); }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="badge">Interactive Demo</div>
+    <h1>Neural Network<br>Visualizer</h1>
+    <p class="subtitle">// forward propagation · backpropagation · real-time weights</p>
+  </header>
+
+  <div class="main-grid">
+    <!-- Canvas card -->
+    <div class="card" id="networkCard">
+      <div class="card-title">Network Architecture</div>
+      <canvas id="networkCanvas" height="420"></canvas>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--node-input)"></div>Input</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--node-hidden)"></div>Hidden</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--node-output)"></div>Output</div>
+      </div>
+    </div>
+
+    <!-- Side controls -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <!-- Stats -->
+      <div class="card">
+        <div class="card-title">Training Stats</div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">Epoch</div>
+            <div class="stat-value" id="epochVal">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Loss</div>
+            <div class="stat-value" id="lossVal">—</div>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-name">Learning Rate</span>
+            <span class="slider-val" id="lrDisplay">0.05</span>
+          </div>
+          <input type="range" id="lrSlider" min="0.001" max="0.3" step="0.001" value="0.05"
+            oninput="document.getElementById('lrDisplay').textContent=parseFloat(this.value).toFixed(3)">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-name">Speed</span>
+            <span class="slider-val" id="speedDisplay">5</span>
+          </div>
+          <input type="range" id="speedSlider" min="1" max="20" step="1" value="5"
+            oninput="document.getElementById('speedDisplay').textContent=this.value">
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="trainBtn" onclick="toggleTrain()">▶ Train</button>
+          <button class="btn btn-secondary" onclick="reset()">Reset</button>
+        </div>
+
+        <div class="log-box" id="logBox">
+          <span class="log-line info">// System ready. Press Train.</span>
+        </div>
+      </div>
+
+      <!-- Input selector -->
+      <div class="card">
+        <div class="card-title">Input Pattern</div>
+        <div class="input-label">Select digit to classify:</div>
+        <div class="digit-grid" id="digitGrid">
+          <!-- filled by JS -->
+        </div>
+        <button class="btn btn-primary" style="width:100%" onclick="propagateSelected()">⚡ Forward Pass</button>
+      </div>
+
+      <!-- Output confidence -->
+      <div class="card">
+        <div class="card-title">Output Confidence</div>
+        <div class="output-bars" id="outputBars">
+          <!-- filled by JS -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Network config ───────────────────────────────────────────────────────────
+const LAYERS = [4, 6, 6, 3]; // input, hidden1, hidden2, output
+const COLORS = {
+  input: '#00f5c4', hidden: '#7b5cfa', output: '#ff4d6d',
+  posBorder: '#00f5c4', negBorder: '#ff4d6d',
+};
+
+// ─── Tiny neural network ──────────────────────────────────────────────────────
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+function sigmoidD(x) { const s = sigmoid(x); return s * (1 - s); }
+function relu(x) { return Math.max(0, x); }
+function reluD(x) { return x > 0 ? 1 : 0; }
+
+class Network {
+  constructor(layers) {
+    this.layers = layers;
+    this.weights = [];
+    this.biases = [];
+    this.activations = layers.map(n => new Array(n).fill(0));
+    this.zs = layers.map(n => new Array(n).fill(0));
+
+    for (let i = 0; i < layers.length - 1; i++) {
+      const w = [];
+      for (let j = 0; j < layers[i + 1]; j++) {
+        const row = [];
+        for (let k = 0; k < layers[i]; k++) row.push((Math.random() - 0.5) * 2);
+        w.push(row);
+      }
+      this.weights.push(w);
+      this.biases.push(new Array(layers[i + 1]).fill(0).map(() => (Math.random() - 0.5) * 0.5));
+    }
+  }
+
+  forward(input) {
+    this.activations[0] = [...input];
+    for (let l = 0; l < this.weights.length; l++) {
+      for (let j = 0; j < this.layers[l + 1]; j++) {
+        let z = this.biases[l][j];
+        for (let k = 0; k < this.layers[l]; k++) z += this.weights[l][j][k] * this.activations[l][k];
+        this.zs[l + 1][j] = z;
+        this.activations[l + 1][j] = l === this.weights.length - 1 ? sigmoid(z) : relu(z);
+      }
+    }
+    // softmax on output
+    const out = this.activations[this.activations.length - 1];
+    const max = Math.max(...out);
+    const exps = out.map(v => Math.exp(v - max));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    this.activations[this.activations.length - 1] = exps.map(e => e / sum);
+    return [...this.activations[this.activations.length - 1]];
+  }
+
+  train(input, target, lr) {
+    const output = this.forward(input);
+    const L = this.layers.length;
+    const deltas = this.layers.map(n => new Array(n).fill(0));
+
+    // output delta (cross-entropy + softmax gradient)
+    for (let j = 0; j < this.layers[L - 1]; j++)
+      deltas[L - 1][j] = output[j] - target[j];
+
+    // backprop
+    for (let l = L - 2; l >= 1; l--) {
+      for (let k = 0; k < this.layers[l]; k++) {
+        let err = 0;
+        for (let j = 0; j < this.layers[l + 1]; j++) err += deltas[l + 1][j] * this.weights[l][j][k];
+        deltas[l][k] = err * reluD(this.zs[l][k]);
+      }
+    }
+
+    // update weights
+    for (let l = 0; l < this.weights.length; l++) {
+      for (let j = 0; j < this.layers[l + 1]; j++) {
+        for (let k = 0; k < this.layers[l]; k++)
+          this.weights[l][j][k] -= lr * deltas[l + 1][j] * this.activations[l][k];
+        this.biases[l][j] -= lr * deltas[l + 1][j];
+      }
+    }
+
+    // loss
+    let loss = 0;
+    for (let j = 0; j < target.length; j++) loss -= target[j] * Math.log(Math.max(output[j], 1e-9));
+    return loss;
+  }
+}
+
+// ─── XOR-like training data (3 classes, 4 inputs) ───────────────────────────
+const TRAINING_DATA = [
+  { input: [1, 0, 1, 0], target: [1, 0, 0] },
+  { input: [0, 1, 0, 1], target: [0, 1, 0] },
+  { input: [1, 1, 0, 0], target: [0, 0, 1] },
+  { input: [0, 0, 1, 1], target: [1, 0, 0] },
+  { input: [1, 0, 0, 1], target: [0, 1, 0] },
+  { input: [0, 1, 1, 0], target: [0, 0, 1] },
+  { input: [0.8, 0.1, 0.9, 0.2], target: [1, 0, 0] },
+  { input: [0.2, 0.9, 0.1, 0.8], target: [0, 1, 0] },
+  { input: [0.7, 0.8, 0.1, 0.2], target: [0, 0, 1] },
+];
+
+const CLASSES = ['Class A', 'Class B', 'Class C'];
+
+// Digit-like 4D representations (simplified)
+const DIGIT_INPUTS = {
+  0: [0.9, 0.1, 0.8, 0.2],
+  1: [0.1, 0.9, 0.2, 0.8],
+  2: [0.8, 0.7, 0.1, 0.3],
+  3: [0.5, 0.5, 0.6, 0.4],
+  4: [0.2, 0.3, 0.7, 0.8],
+  5: [0.6, 0.4, 0.3, 0.7],
+  6: [0.9, 0.8, 0.5, 0.1],
+  7: [0.1, 0.2, 0.9, 0.7],
+  8: [0.7, 0.3, 0.4, 0.6],
+  9: [0.3, 0.6, 0.8, 0.4],
+};
+
+// ─── State ─────────────────────────────────────────────────────────────────
+let net = new Network(LAYERS);
+let epoch = 0;
+let training = false;
+let trainInterval = null;
+let selectedDigit = 0;
+let activeSignals = [];   // {fromLayer, fromIdx, toLayer, toIdx, progress, value}
+let animFrame;
+
+// ─── Canvas setup ────────────────────────────────────────────────────────────
+const canvas = document.getElementById('networkCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+let nodePos = []; // nodePos[layer][idx] = {x, y}
+
+function resize() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  W = canvas.width = rect.width - 40;
+  H = canvas.height = 420;
+  computeLayout();
+  drawNetwork();
+}
+
+function computeLayout() {
+  nodePos = [];
+  const padX = 60, padY = 48;
+  const usableW = W - padX * 2;
+  const usableH = H - padY * 2;
+  LAYERS.forEach((n, l) => {
+    const x = padX + (usableW / (LAYERS.length - 1)) * l;
+    const col = [];
+    for (let i = 0; i < n; i++) {
+      const y = padY + (usableH / (n + 1)) * (i + 1);
+      col.push({ x, y });
+    }
+    nodePos.push(col);
+  });
+}
+
+// ─── Draw ─────────────────────────────────────────────────────────────────────
+function getNodeColor(layerIdx) {
+  if (layerIdx === 0) return COLORS.input;
+  if (layerIdx === LAYERS.length - 1) return COLORS.output;
+  return COLORS.hidden;
+}
+
+function weightColor(w) {
+  const abs = Math.min(Math.abs(w) / 2, 1);
+  if (w >= 0) return `rgba(0,245,196,${abs * 0.7})`;
+  return `rgba(255,77,109,${abs * 0.7})`;
+}
+
+function drawNetwork(highlight = null) {
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw connections
+  for (let l = 0; l < LAYERS.length - 1; l++) {
+    for (let j = 0; j < LAYERS[l + 1]; j++) {
+      for (let k = 0; k < LAYERS[l]; k++) {
+        const w = net.weights[l][j][k];
+        const from = nodePos[l][k];
+        const to = nodePos[l + 1][j];
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+        ctx.strokeStyle = weightColor(w);
+        ctx.lineWidth = Math.min(Math.abs(w) * 1.2, 2.5);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Animate active signals
+  activeSignals.forEach(sig => {
+    const from = nodePos[sig.fromLayer][sig.fromIdx];
+    const to = nodePos[sig.toLayer][sig.toIdx];
+    const px = from.x + (to.x - from.x) * sig.progress;
+    const py = from.y + (to.y - from.y) * sig.progress;
+    const r = Math.abs(sig.value) * 6 + 3;
+    const color = sig.value >= 0 ? '#00f5c4' : '#ff4d6d';
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  // Draw nodes
+  for (let l = 0; l < LAYERS.length; l++) {
+    const color = getNodeColor(l);
+    for (let i = 0; i < LAYERS[l]; i++) {
+      const { x, y } = nodePos[l][i];
+      const activation = net.activations[l][i];
+      const R = 14;
+
+      // outer glow
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, R * 2.5);
+      grad.addColorStop(0, color + '55');
+      grad.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.arc(x, y, R * 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // fill by activation
+      ctx.beginPath();
+      ctx.arc(x, y, R, 0, Math.PI * 2);
+      ctx.fillStyle = `${color}${Math.floor(activation * 200 + 40).toString(16).padStart(2,'0')}`;
+      ctx.fill();
+
+      // border
+      ctx.beginPath();
+      ctx.arc(x, y, R, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = highlight && highlight.layer === l && highlight.idx === i ? 3.5 : 1.5;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = highlight && highlight.layer === l && highlight.idx === i ? 20 : 6;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // activation value text
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9px Space Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(activation.toFixed(1), x, y);
+    }
+  }
+
+  // Layer labels
+  const labels = ['Input', 'Hidden 1', 'Hidden 2', 'Output'];
+  LAYERS.forEach((_, l) => {
+    const x = nodePos[l][0].x;
+    ctx.fillStyle = getNodeColor(l) + 'aa';
+    ctx.font = '10px Space Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(labels[l] || 'Hidden', x, H - 6);
+  });
+}
+
+// ─── Animated forward pass ──────────────────────────────────────────────────
+async function animatedForward(input) {
+  net.forward(input);
+  document.getElementById('networkCard').classList.add('propagating');
+
+  for (let l = 0; l < LAYERS.length - 1; l++) {
+    activeSignals = [];
+    for (let j = 0; j < LAYERS[l + 1]; j++) {
+      for (let k = 0; k < LAYERS[l]; k++) {
+        activeSignals.push({
+          fromLayer: l, fromIdx: k, toLayer: l + 1, toIdx: j,
+          progress: 0, value: net.weights[l][j][k] * net.activations[l][k]
+        });
+      }
+    }
+
+    await new Promise(resolve => {
+      let p = 0;
+      function step() {
+        p += 0.05;
+        activeSignals.forEach(s => s.progress = Math.min(p, 1));
+        drawNetwork();
+        if (p < 1) requestAnimationFrame(step);
+        else { activeSignals = []; drawNetwork(); resolve(); }
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  document.getElementById('networkCard').classList.remove('propagating');
+  updateOutputBars();
+}
+
+// ─── Training loop ─────────────────────────────────────────────────────────
+function toggleTrain() {
+  training = !training;
+  const btn = document.getElementById('trainBtn');
+  if (training) {
+    btn.textContent = '⏸ Pause';
+    btn.style.background = 'linear-gradient(135deg, #ff4d6d, #c0202f)';
+    btn.style.boxShadow = '0 4px 20px rgba(255,77,109,0.35)';
+    runTraining();
+  } else {
+    btn.textContent = '▶ Train';
+    btn.style.background = '';
+    btn.style.boxShadow = '';
+    clearInterval(trainInterval);
+  }
+}
+
+function runTraining() {
+  clearInterval(trainInterval);
+  trainInterval = setInterval(() => {
+    const speed = parseInt(document.getElementById('speedSlider').value);
+    const lr = parseFloat(document.getElementById('lrSlider').value);
+    let totalLoss = 0;
+    for (let s = 0; s < speed; s++) {
+      const d = TRAINING_DATA[Math.floor(Math.random() * TRAINING_DATA.length)];
+      totalLoss += net.train(d.input, d.target, lr);
+    }
+    epoch += speed;
+    const loss = (totalLoss / speed).toFixed(4);
+    document.getElementById('epochVal').textContent = epoch > 999 ? (epoch / 1000).toFixed(1) + 'k' : epoch;
+    document.getElementById('lossVal').textContent = loss;
+
+    // Forward pass on selected digit & update display
+    net.forward(DIGIT_INPUTS[selectedDigit]);
+    updateOutputBars();
+    drawNetwork();
+
+    if (epoch % 100 === 0) addLog(`Epoch ${epoch} — Loss: ${loss}`, epoch % 500 === 0 ? 'warn' : '');
+  }, 60);
+}
+
+// ─── Output bars ──────────────────────────────────────────────────────────
+function updateOutputBars() {
+  const outs = net.activations[net.activations.length - 1];
+  const maxIdx = outs.indexOf(Math.max(...outs));
+  const container = document.getElementById('outputBars');
+  container.innerHTML = '';
+  CLASSES.forEach((name, i) => {
+    const pct = Math.round(outs[i] * 100);
+    const isTop = i === maxIdx;
+    container.innerHTML += `
+      <div class="output-row">
+        <span class="output-lbl">${name.split(' ')[1]}</span>
+        <div class="bar-track">
+          <div class="bar-fill ${isTop ? 'top' : ''}" style="width:${pct}%"></div>
+        </div>
+        <span class="bar-pct">${pct}%</span>
+      </div>`;
+  });
+}
+
+// ─── Digit grid ──────────────────────────────────────────────────────────────
+function buildDigitGrid() {
+  const grid = document.getElementById('digitGrid');
+  for (let d = 0; d <= 9; d++) {
+    const btn = document.createElement('button');
+    btn.className = 'digit-btn' + (d === 0 ? ' active' : '');
+    btn.textContent = d;
+    btn.onclick = () => {
+      document.querySelectorAll('.digit-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDigit = d;
+      net.forward(DIGIT_INPUTS[d]);
+      updateOutputBars();
+      drawNetwork();
+    };
+    grid.appendChild(btn);
+  }
+}
+
+function propagateSelected() {
+  animatedForward(DIGIT_INPUTS[selectedDigit]);
+  addLog(`Forward pass — Input: digit ${selectedDigit}`, 'info');
+}
+
+// ─── Log ─────────────────────────────────────────────────────────────────────
+function addLog(msg, cls = '') {
+  const box = document.getElementById('logBox');
+  const line = document.createElement('div');
+  line.className = 'log-line ' + cls;
+  line.textContent = '> ' + msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ─── Reset ────────────────────────────────────────────────────────────────────
+function reset() {
+  clearInterval(trainInterval);
+  training = false;
+  epoch = 0;
+  net = new Network(LAYERS);
+  const btn = document.getElementById('trainBtn');
+  btn.textContent = '▶ Train';
+  btn.style.background = '';
+  btn.style.boxShadow = '';
+  document.getElementById('epochVal').textContent = '0';
+  document.getElementById('lossVal').textContent = '—';
+  net.forward(DIGIT_INPUTS[selectedDigit]);
+  updateOutputBars();
+  drawNetwork();
+  addLog('Network reset — weights randomized', 'warn');
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildDigitGrid();
+resize();
+net.forward(DIGIT_INPUTS[0]);
+updateOutputBars();
+drawNetwork();
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>
